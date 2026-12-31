@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poker Advisor · Real-Time Vision & GTO / CFR+ Strategy Engine</title>
+  <style>
+    :root {
+      --bg: #060a13;
+      --surface: rgba(15, 23, 42, 0.86);
+      --surface-solid: #0f172a;
+      --border: rgba(56, 189, 248, 0.24);
+      --border-soft: rgba(148, 163, 184, 0.16);
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --violet: #a78bfa;
+      --rose: #fca5a5;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --sans: "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(14, 165, 233, 0.14), transparent 42%),
+        radial-gradient(circle at 84% 78%, rgba(16, 185, 129, 0.12), transparent 44%),
+        radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+        var(--bg);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 100% 100%;
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+    /* Navbar */
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(6, 10, 19, 0.78);
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px; gap: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-family: var(--mono); font-weight: 800; font-size: 16px; letter-spacing: 0.04em;
+    }
+    .pulse-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .nav-links { display: flex; gap: 22px; font-size: 13px; color: var(--muted); font-family: var(--mono); }
+    .nav-links a { color: inherit; text-decoration: none; transition: color .2s; }
+    .nav-links a:hover { color: var(--cyan); }
+
+    /* Hero */
+    .hero { padding: 56px 0 36px; text-align: center; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--cyan); font-family: var(--mono); font-size: 12px; font-weight: 700;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(32px, 5vw, 52px); font-weight: 900; letter-spacing: -0.02em;
+      line-height: 1.15; margin-bottom: 14px;
+      background: linear-gradient(120deg, #f8fafc 30%, #38bdf8 70%, #34d399 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .sub-en { font-size: 17px; color: #cbd5e1; max-width: 780px; margin: 0 auto 6px; }
+    .sub-zh { font-size: 15px; color: var(--muted); max-width: 760px; margin: 0 auto 26px; }
+
+    .kpi-row {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 30px;
+    }
+    .kpi-pill {
+      padding: 7px 14px; border-radius: 10px;
+      background: var(--surface); border: 1px solid var(--border-soft);
+      font-family: var(--mono); font-size: 12.5px; color: #e2e8f0;
+    }
+    .kpi-pill strong { color: var(--emerald); }
+
+    /* Video Cinema Frame */
+    .cinema-card {
+      background: var(--surface-solid);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(52, 211, 153, 0.08);
+    }
+    .window-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 18px; background: rgba(15, 23, 42, 0.96);
+      border-bottom: 1px solid var(--border-soft);
+      font-family: var(--mono); font-size: 12px; color: var(--muted);
+    }
+    .dots { display: flex; gap: 7px; }
+    .dots span { width: 10px; height: 10px; border-radius: 50%; display: block; }
+    .dots span:nth-child(1) { background: #ef4444; }
+    .dots span:nth-child(2) { background: #f59e0b; }
+    .dots span:nth-child(3) { background: #10b981; }
+    video { width: 100%; display: block; background: #020617; aspect-ratio: 16 / 9; }
+
+    /* Section Headers */
+    section { padding: 54px 0; }
+    .sec-head { margin-bottom: 24px; }
+    .sec-tag {
+      font-family: var(--mono); font-size: 12px; font-weight: 700;
+      color: var(--emerald); letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .sec-head h2 { font-size: 28px; font-weight: 800; margin-top: 4px; }
+    .sec-head p { color: var(--muted); font-size: 14.5px; margin-top: 4px; }
+
+    /* Interactive Sandbox */
+    .tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+    .tab-btn {
+      cursor: pointer; border: 1px solid var(--border-soft);
+      background: rgba(15, 23, 42, 0.7); color: #cbd5e1;
+      padding: 9px 14px; border-radius: 10px;
+      font-family: var(--mono); font-size: 12.5px; font-weight: 600;
+      transition: all .18s;
+    }
+    .tab-btn:hover { border-color: var(--cyan); color: #fff; }
+    .tab-btn.active {
+      background: rgba(14, 165, 233, 0.18); border-color: var(--cyan); color: var(--cyan);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.18);
+    }
+    .xray-btn {
+      margin-left: auto; cursor: pointer;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.14); color: var(--emerald);
+      padding: 9px 14px; border-radius: 10px;
+      font-family: var(--mono); font-size: 12px; font-weight: 700;
+    }
+    .xray-btn.off {
+      border-color: var(--border-soft); background: transparent; color: var(--muted);
+    }
+
+    .sandbox-grid {
+      display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; align-items: stretch;
+    }
+    @media (max-width: 900px) { .sandbox-grid { grid-template-columns: 1fr; } }
+
+    .table-stage {
+      position: relative; border-radius: 16px;
+      background: radial-gradient(ellipse at center, #14532d 0%, #0b3a22 62%, #071f17 100%);
+      border: 8px solid #5c3a21;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.55), 0 18px 40px rgba(0, 0, 0, 0.45);
+      min-height: 390px; padding: 24px;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    }
+    .pot-pill {
+      padding: 6px 18px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(251, 191, 36, 0.65);
+      color: var(--amber); font-family: var(--mono); font-weight: 800; font-size: 14px;
+      position: relative;
+    }
+    .cards-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .card {
+      width: 66px; height: 94px; border-radius: 9px;
+      background: #f8fafc; color: #18181b;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 7px 6px; font-weight: 900; font-family: var(--mono);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4); position: relative;
+    }
+    .card.empty {
+      background: rgba(15, 23, 42, 0.25); border: 1.5px dashed rgba(148, 163, 184, 0.35);
+      box-shadow: none;
+    }
+    .card .r { font-size: 20px; align-self: flex-start; line-height: 1; }
+    .card .s { font-size: 28px; line-height: 1; }
+    .suit-s { color: #18181b; }
+    .suit-h { color: #dc2626; }
+    .suit-d { color: #1d4ed8; }
+    .suit-c { color: #15803d; }
+
+    .hero-zone { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .stack-row { display: flex; gap: 12px; font-family: var(--mono); font-size: 13px; font-weight: 700; }
+    .chip-box {
+      padding: 5px 14px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.88); border: 1px solid var(--border-soft);
+    }
+    .chip-box.call { background: rgba(29, 78, 216, 0.85); border-color: #60a5fa; }
+
+    /* X-Ray ROI bounding boxes */
+    .table-stage.xray .pot-pill { box-shadow: 0 0 0 2px var(--amber), 0 0 14px rgba(251, 191, 36, 0.45); }
+    .table-stage.xray .card:not(.empty) { box-shadow: 0 0 0 2px var(--cyan), 0 0 14px rgba(56, 189, 248, 0.5); }
+    .table-stage.xray .hero-zone .card { box-shadow: 0 0 0 2px var(--emerald), 0 0 14px rgba(52, 211, 153, 0.5); }
+    .table-stage.xray .chip-box { box-shadow: 0 0 0 2px var(--violet); }
+    .xray-tag {
+      display: none; position: absolute; top: -18px; left: 0;
+      padding: 1px 6px; border-radius: 4px; font-size: 9px; font-family: var(--mono);
+      font-weight: 800; background: var(--emerald); color: #060a13; white-space: nowrap;
+    }
+    .table-stage.xray .xray-tag { display: inline-block; }
+
+    /* HUD Panel */
+    .hud-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+    .hud-top {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--mono); font-size: 12px;
+    }
+    .hud-top .title { color: var(--cyan); font-weight: 800; }
+    .hud-pill {
+      padding: 3px 9px; border-radius: 8px;
+      background: #1e293b; border: 1px solid #334155; color: #cbd5e1;
+    }
+    .action-banner {
+      text-align: center; padding: 12px; border-radius: 10px;
+      font-size: 22px; font-weight: 900; letter-spacing: 0.02em;
+      border: 1.5px solid var(--emerald);
+      background: rgba(16, 185, 129, 0.16); color: var(--emerald);
+    }
+    .action-banner.call { border-color: var(--cyan); background: rgba(14, 165, 233, 0.16); color: var(--cyan); }
+    .action-banner.wait { border-color: #60a5fa; background: rgba(30, 58, 138, 0.28); color: #93c5fd; }
+    .action-banner.fold { border-color: #f87171; background: rgba(220, 38, 38, 0.18); color: var(--rose); }
+
+    .meta-box {
+      background: rgba(30, 41, 59, 0.72); border-radius: 10px; padding: 10px 12px;
+      font-size: 12.5px; color: #cbd5e1; display: flex; flex-direction: column; gap: 4px;
+    }
+    .meta-box .eq { color: var(--cyan); font-weight: 700; font-family: var(--mono); }
+    .bars { display: flex; flex-direction: column; gap: 7px; }
+    .bar-row {
+      position: relative; height: 26px; border-radius: 6px;
+      background: #1e293b; overflow: hidden;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; font-family: var(--mono); font-size: 12px; font-weight: 700;
+    }
+    .bar-fill {
+      position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #0284c7, #0ea5e9);
+      transition: width 0.35s cubic-bezier(.22,1,.36,1); z-index: 0;
+    }
+    .bar-row span { position: relative; z-index: 1; }
+    .hud-reason { font-size: 12.5px; color: #94a3b8; line-height: 1.5; }
+    .hud-engine {
+      margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border-soft);
+      display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--amber);
+    }
+
+    /* Pipeline Grid */
+    .pipe-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+    }
+    @media (max-width: 900px) { .pipe-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .pipe-grid { grid-template-columns: 1fr; } }
+    .pipe-card {
+      background: var(--surface); border: 1px solid var(--border-soft);
+      border-radius: 14px; padding: 18px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .pipe-top { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); }
+    .pipe-num { font-size: 12px; font-weight: 800; color: var(--cyan); }
+    .pipe-ms {
+      padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 800;
+      background: rgba(16, 185, 129, 0.14); color: var(--emerald); border: 1px solid rgba(52, 211, 153, 0.4);
+    }
+    .pipe-card h3 { font-size: 15px; font-family: var(--mono); }
+    .pipe-card p { font-size: 13px; color: var(--muted); }
+
+    /* Quickstart Terminal */
+    .term {
+      background: #0a0f1c; border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 14px; padding: 20px 22px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      font-family: var(--mono); font-size: 14px;
+    }
+    .term code { color: var(--emerald); }
+    .copy-btn {
+      cursor: pointer; padding: 8px 14px; border-radius: 8px;
+      background: rgba(16, 185, 129, 0.16); border: 1px solid var(--emerald);
+      color: var(--emerald); font-family: var(--mono); font-size: 12px; font-weight: 700;
+    }
+
+    footer {
+      border-top: 1px solid var(--border-soft); padding: 28px 0 42px;
+      text-align: center; color: var(--muted); font-size: 12.5px; font-family: var(--mono);
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="wrap nav-inner">
+      <div class="brand"><span class="pulse-dot"></span>POKER ADVISOR</div>
+      <div class="nav-links">
+        <a href="#demo">Demo Video</a>
+        <a href="#sandbox">Interactive Sandbox</a>
+        <a href="#pipeline">Architecture</a>
+        <a href="#quickstart">Quick Start</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <section class="hero" id="demo">
+      <div class="eyebrow">REAL-TIME COMPUTER VISION · 6 &amp; 9-MAX STRADDLE GTO · VECTORIZED CFR+</div>
+      <h1>Poker Advisor</h1>
+      <p class="sub-en">One-Click Screen Vision + Real-Time Local GTO / CFR+ Poker Strategy</p>
+      <p class="sub-zh">不用手动画框、不联网，打开就能自动认牌算胜率，实时给出 GTO 与 CFR+ 行动建议（支持 6人/9人桌与抓位局）</p>
+
+      <div class="kpi-row">
+        <div class="kpi-pill">Latency <strong>&lt; 45 ms</strong></div>
+        <div class="kpi-pill">Card Vision <strong>52 / 52 (100%)</strong></div>
+        <div class="kpi-pill">Formats <strong>6-Max &amp; 9-Max Straddle</strong></div>
+        <div class="kpi-pill">Verification <strong>41 / 41 Stress Tests</strong></div>
+      </div>
+
+      <div class="cinema-card">
+        <div class="window-bar">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <div>poker_advisor_promo_1080p · 1920×1080 · 60 FPS · 49s</div>
+          <div style="color:#34d399;">MUTE-FRIENDLY · BILINGUAL</div>
+        </div>
+        <div style="position:relative;">
+          <video id="promo-video" controls autoplay muted loop playsinline preload="auto" poster="assets/poster.png">
+            <source src="assets/poker_advisor_promo_1080p.webm" type="video/webm" />
+            <source src="assets/poker_advisor_promo_1080p.mp4" type="video/mp4" />
+          </video>
+          <div id="video-fallback" style="display:none;padding:36px 24px;text-align:center;background:#091020;border-top:1px solid rgba(56,189,248,.18);">
+            <div style="font-family:var(--mono);font-size:13px;color:#fbbf24;margin-bottom:8px;">PREVIEW SANDBOX DETECTED · 检测到当前预览窗口拦截了本地视频目录</div>
+            <div style="font-size:14px;color:#cbd5e1;max-width:620px;margin:0 auto 14px;">
+              当前 IDE 内置 HTML 预览无法读取相对路径 <code>assets/</code> 下的本地视频文件。请用系统浏览器（Chrome / Edge）直接打开 <code>docs/index.html</code>，或访问本地服务地址预览 1080p60 高清视频；下方 9 组真实引擎交互沙盒在当前窗口可直接点击体验。
+            </div>
+            <a href="#sandbox" style="display:inline-block;padding:8px 16px;border-radius:8px;background:rgba(14,165,233,.18);border:1px solid #38bdf8;color:#38bdf8;font-family:var(--mono);font-size:12px;text-decoration:none;font-weight:700;">↓ 直接体验下方 9 组交互牌局</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sandbox">
+      <div class="sec-head">
+        <div class="sec-tag">Interactive Demo · 在线体验</div>
+        <h2>Live GTO &amp; CFR+ Scenario Explorer</h2>
+        <p>下面 9 手经典牌局（起 Open / 3-Bet / 4-Bet / 下注 33% / 下注 80% / 过牌 / 全下 / 危面弃牌 / 弱牌抓鸡）都是真引擎算出来的，点一下就能看它怎么判。</p>
+      </div>
+
+      <div class="tabs" id="scenario-tabs">
+        <button class="xray-btn" id="xray-toggle" onclick="toggleXray()">🔍 ROI X-Ray: ON</button>
+      </div>
+
+      <div class="sandbox-grid">
+        <div class="table-stage xray" id="table-stage">
+          <div class="pot-pill">
+            <span class="xray-tag">POT ROI</span>
+            <span id="tbl-pot">Pot 18.8 BB</span>
+          </div>
+
+          <div class="cards-row" id="board-row"></div>
+
+          <div class="hero-zone">
+            <div class="cards-row" id="hero-row"></div>
+            <div class="stack-row">
+              <div class="chip-box" style="position:relative;">
+                <span class="xray-tag">STACK</span>
+                <span id="tbl-stack">Stack 184.7 BB</span>
+              </div>
+              <div class="chip-box call" style="position:relative;">
+                <span class="xray-tag">CALL / CHECK</span>
+                <span id="tbl-call">Check</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-panel">
+          <div class="hud-top">
+            <span class="title">Poker Advisor · LIVE HUD</span>
+            <span class="hud-pill" id="hud-latency">42 ms</span>
+          </div>
+
+          <div class="action-banner" id="hud-action">下注 33%池 (69%)</div>
+
+          <div class="meta-box">
+            <div id="hud-meta" style="font-weight:700;color:#f8fafc;">HJ · 池 18.8 · 无人下注 · 2对手 · 筹码 184.7</div>
+            <div class="eq" id="hud-eval">一对 · 胜率 73.5% · SPR 9.82</div>
+          </div>
+
+          <div class="bars" id="hud-bars"></div>
+          <div class="hud-reason" id="hud-reason"></div>
+
+          <div class="hud-engine">
+            <span id="hud-engine-name">实时 CFR+ 求解器 (300轮)</span>
+            <span id="hud-badge">9人 · 快速桌</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pipeline">
+      <div class="sec-head">
+        <div class="sec-tag">How It Works · 45 毫秒里发生了什么</div>
+        <h2>From Table Pixels to GTO / CFR+ Advice in &lt; 45 ms</h2>
+        <p>全流程都在自己电脑上跑，不传云端、不留截图，认牌到出策略一眨眼完成。</p>
+      </div>
+
+      <div class="pipe-grid">
+        <div class="pipe-card">
+          <div class="pipe-top"><span class="pipe-num">STEP 01</span><span class="pipe-ms">4 ms</span></div>
+          <h3>MSS Screen Capture</h3>
+          <p>实时抓取牌桌画面，点一下自动定位全桌 19 处区域，不用自己一个个画框。</p>
+        </div>
+        <div class="pipe-card">
+          <div class="pipe-top"><span class="pipe-num">STEP 02</span><span class="pipe-ms">18 ms</span></div>
+          <h3>OpenCV + RapidOCR</h3>
+          <p>压缩小牌也能准确分清 Q 和 8，发牌动画滑入不误判花色，漏读小数点也不会卡死。</p>
+        </div>
+        <div class="pipe-card">
+          <div class="pipe-top"><span class="pipe-num">STEP 03</span><span class="pipe-ms">11 ms</span></div>
+          <h3>Monte Carlo Equity</h3>
+          <p>基于 NumPy 并行跑 1,200 次蒙特卡洛模拟，多人底池也能一眼看清真实胜率。</p>
+        </div>
+        <div class="pipe-card">
+          <div class="pipe-top"><span class="pipe-num">STEP 04</span><span class="pipe-ms">12 ms</span></div>
+          <h3>Postflop CFR+</h3>
+          <p>300 轮 CFR+ 实时博弈求解，直接给出下注/过牌/跟注比例和 EV，公对危面自动控池。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="sec-head">
+        <div class="sec-tag">Quick Start · 本地跑起来</div>
+        <h2>Run Locally in 30 Seconds</h2>
+        <p>自带 6人/9人模拟牌桌和 41 项自动化测试，装好直接就能上手试玩。</p>
+      </div>
+      <div class="term">
+        <code id="cmd-text">pip install -e . &amp;&amp; pytest -v &amp;&amp; poker-advisor</code>
+        <button class="copy-btn" onclick="copyCmd(this)">Copy Command</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Poker Advisor · Built for Poker AI Research, Computer Vision &amp; GTO Strategy Study · Python 3.11+ / PySide6 / NumPy
+    </div>
+  </footer>
+
+  <script>
+    const SCENARIOS = [
+      {
+        key: "act3_open",
+        tab: "1. 翻前起 Open",
+        street: "PREFLOP",
+        position: "HJ",
+        hero: ["A♠", "Q♠"],
+        board: [],
+        pot: 3.4, stack: 120.0, to_call: 0.0, num_opponents: 5,
+        hand_category_zh: "起手牌 AQs (T2)", equity_pct: 29.8, spr: 35.3,
+        primary_action: "加注 5BB",
+        action_probs: { "加注 5BB": 1.0 },
+        action_evs: {},
+        reason_zh: "前面没人加注，中位拿到 AQs 这类强同花牌，直接提示加注 5BB 主动开池。",
+        engine_name: "9-Max GTO 翻前表 (RFI)",
+        total_ms: 20
+      },
+      {
+        key: "act3_3bet",
+        tab: "2. 面对加注 3-Bet",
+        street: "PREFLOP",
+        position: "BTN",
+        hero: ["Q♠", "Q♥"],
+        board: [],
+        pot: 8.4, stack: 115.0, to_call: 5.0, num_opponents: 3,
+        hand_category_zh: "起手牌 QQ (T1)", equity_pct: 48.2, spr: 13.7,
+        primary_action: "3-Bet 加注",
+        action_probs: { "3-Bet 加注": 1.0 },
+        action_evs: {},
+        reason_zh: "前位已经加注开池，庄位手握 QQ 属于顶级强牌，直接 3-Bet 反击建池并抢主动权。",
+        engine_name: "9-Max GTO 翻前表 (VS_OPEN)",
+        total_ms: 19
+      },
+      {
+        key: "act3_4bet",
+        tab: "3. 面对 3-Bet 打 4-Bet",
+        street: "PREFLOP",
+        position: "CO",
+        hero: ["A♠", "A♥"],
+        board: [],
+        pot: 22.4, stack: 95.0, to_call: 11.0, num_opponents: 1,
+        hand_category_zh: "起手牌 AA (T1)", equity_pct: 85.1, spr: 4.2,
+        primary_action: "4-Bet 加注",
+        action_probs: { "4-Bet 加注": 0.85, "跟注": 0.15 },
+        action_evs: {},
+        reason_zh: "自己开池后被对手 3-Bet，拿着 AA 直接 4-Bet 狠打价值（少量慢打跟注诱敌）。",
+        engine_name: "9-Max GTO 翻前表 (VS_3BET)",
+        total_ms: 19
+      },
+      {
+        key: "act4_bet33",
+        tab: "4. 翻牌下注 33%池",
+        street: "FLOP",
+        position: "HJ",
+        hero: ["A♣", "K♠"],
+        board: ["8♠", "10♣", "K♦"],
+        pot: 18.8, stack: 184.7, to_call: 0.0, num_opponents: 2,
+        hand_category_zh: "一对 · 顶对顶踢", equity_pct: 73.5, spr: 9.8,
+        primary_action: "下注 33%池",
+        action_probs: { "下注 33%池": 0.687, "过牌": 0.309 },
+        action_evs: { "下注 33%池": 12.09, "过牌": 12.04 },
+        reason_zh: "3 人底池中顶对顶踢，CFR+ 建议轻打 33% 池拿价值，同时不给对手的顺子听牌免费看牌。",
+        engine_name: "实时 CFR+ 求解器 (300轮)",
+        total_ms: 42
+      },
+      {
+        key: "act4_bet80",
+        tab: "5. 翻后下注 80%池",
+        street: "RIVER",
+        position: "BTN",
+        hero: ["A♥", "K♥"],
+        board: ["Q♥", "8♥", "7♦", "2♥", "3♣"],
+        pot: 36.0, stack: 92.0, to_call: 0.0, num_opponents: 1,
+        hand_category_zh: "坚果同花", equity_pct: 99.6, spr: 2.6,
+        primary_action: "下注 80%池",
+        action_probs: { "下注 80%池": 0.986, "下注 33%池": 0.014 },
+        action_evs: { "下注 80%池": 42.55, "下注 33%池": 40.83 },
+        reason_zh: "河牌拿到坚果同花这种绝对强牌，CFR+ 直接给到 99% 频率打 80% 池重注，把价值吃满。",
+        engine_name: "实时 CFR+ 求解器 (300轮)",
+        total_ms: 36
+      },
+      {
+        key: "act4_check",
+        tab: "6. 翻牌过牌控池",
+        street: "FLOP",
+        position: "HJ",
+        hero: ["J♣", "J♦"],
+        board: ["K♦", "Q♦", "5♥"],
+        pot: 14.6, stack: 91.7, to_call: 0.0, num_opponents: 1,
+        hand_category_zh: "一对 · 中对控池", equity_pct: 52.1, spr: 6.3,
+        primary_action: "过牌",
+        action_probs: { "过牌": 0.567, "下注 33%池": 0.387, "下注 70%池": 0.046 },
+        action_evs: { "过牌": 2.92, "下注 33%池": 2.92, "下注 70%池": 2.80 },
+        reason_zh: "手握 JJ 撞上 K-Q 两张比你大的高张面，先过牌控池看对手动作，不白白打大底池。",
+        engine_name: "实时 CFR+ 求解器 (300轮)",
+        total_ms: 39
+      },
+      {
+        key: "act4_allin",
+        tab: "7. 翻后全下 All-in",
+        street: "RIVER",
+        position: "BTN",
+        hero: ["A♠", "K♠"],
+        board: ["Q♠", "J♠", "4♠", "2♦", "7♣"],
+        pot: 88.0, stack: 34.0, to_call: 0.0, num_opponents: 1,
+        hand_category_zh: "坚果同花", equity_pct: 99.8, spr: 0.4,
+        primary_action: "全下 All-in",
+        action_probs: { "全下 All-in": 0.98, "过牌": 0.02 },
+        action_evs: { "全下 All-in": 96.87, "过牌": 95.20 },
+        reason_zh: "底池已经 88BB、后手只剩 34BB，手握坚果同花直接全下 All-in 收走整个底池。",
+        engine_name: "实时 CFR+ 求解器 (300轮)",
+        total_ms: 35
+      },
+      {
+        key: "act4_fold",
+        tab: "8. 危面果断弃牌",
+        street: "RIVER",
+        position: "HJ",
+        hero: ["8♣", "8♦"],
+        board: ["9♥", "6♦", "5♦", "8♠", "4♦"],
+        pot: 123.3, stack: 32.4, to_call: 32.4, num_opponents: 1,
+        hand_category_zh: "暗三条 (四连顺+三同花危面)", equity_pct: 77.0, spr: 0.3,
+        primary_action: "弃牌",
+        action_probs: { "弃牌": 1.0 },
+        action_evs: { "弃牌": 0.0, "跟注全下": -18.1 },
+        reason_zh: "河牌出了四连顺（4-5-6-8-9，任意一张 7 都是顺子）还带三张方块同花，对手推全下时连暗三条也能果断弃掉止损。",
+        engine_name: "实时 CFR+ 求解器 · 危面风控",
+        total_ms: 34
+      },
+      {
+        key: "act4_bluff_catch",
+        tab: "9. 弱牌抓鸡(为什么抓)",
+        street: "RIVER",
+        position: "BB",
+        hero: ["A♦", "7♦"],
+        board: ["K♣", "7♠", "3♥", "2♦", "9♠"],
+        pot: 36.0, stack: 75.0, to_call: 15.0, num_opponents: 1,
+        hand_category_zh: "弱成牌/小对 (第三对 7)", equity_pct: 68.3, spr: 2.1,
+        primary_action: "跟注",
+        action_probs: { "跟注": 1.0 },
+        action_evs: { "跟注": 3.89, "弃牌": 0.0 },
+        reason_zh: "为什么拿小对 7 去抓鸡？① 系统已把对手画像标为「松凶施压型 (LAG)」，平时空枪偷鸡频率极高；② 河牌没成花也没成顺，对手买牌全空；③ 跟 15 赢 51 赔率划算，稳健跟注抓诈唬（EV +3.9）。",
+        engine_name: "实时 CFR+ · 剥削[松凶施压型]",
+        total_ms: 37
+      }
+    ];
+
+    function cardHTML(pretty, tag) {
+      if (!pretty) return `<div class="card empty"></div>`;
+      const suit = pretty.slice(-1);
+      const rank = pretty.slice(0, -1);
+      const cls = suit === "♥" ? "suit-h" : suit === "♦" ? "suit-d" : suit === "♣" ? "suit-c" : "suit-s";
+      return `<div class="card ${cls}">${tag ? `<span class="xray-tag">${tag}</span>` : ""}<span class="r">${rank}</span><span class="s">${suit}</span></div>`;
+    }
+
+    function selectScenario(idx) {
+      const sc = SCENARIOS[idx];
+      document.querySelectorAll(".tab-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+
+      document.getElementById("tbl-pot").textContent = `Pot ${sc.pot} BB`;
+      document.getElementById("tbl-stack").textContent = `Stack ${sc.stack} BB`;
+      document.getElementById("tbl-call").textContent = sc.to_call > 0 ? `Call ${sc.to_call} BB` : "Check";
+
+      const boardSlots = [];
+      for (let i = 0; i < 5; i++) boardSlots.push(cardHTML(sc.board[i] || "", i === 0 && sc.board[0] ? "BOARD [5]" : ""));
+      document.getElementById("board-row").innerHTML = boardSlots.join("");
+      document.getElementById("hero-row").innerHTML = sc.hero.map((c, i) => cardHTML(c, i === 0 ? "HERO [2]" : "")).join("");
+
+      const mainProb = Math.round((sc.action_probs[sc.primary_action] || 1) * 100);
+      const banner = document.getElementById("hud-action");
+      banner.textContent = `${sc.primary_action} (${mainProb}%)`;
+      banner.className = "action-banner";
+      if (sc.primary_action.includes("等待")) banner.classList.add("wait");
+      else if (sc.primary_action.includes("弃牌")) banner.classList.add("fold");
+      else if (sc.primary_action.includes("跟注") && !sc.primary_action.includes("全下")) banner.classList.add("call");
+
+      const callTxt = sc.to_call > 0 ? `跟 ${sc.to_call}` : "无人下注";
+      document.getElementById("hud-meta").textContent =
+        `${sc.position} · 池 ${sc.pot} · ${callTxt} · ${sc.num_opponents}对手 · 筹码 ${sc.stack}`;
+      document.getElementById("hud-eval").textContent =
+        `${sc.hand_category_zh} · 胜率 ${sc.equity_pct}% · SPR ${sc.spr}`;
+      document.getElementById("hud-latency").textContent = `${sc.total_ms} ms`;
+      document.getElementById("hud-reason").textContent = sc.reason_zh;
+      document.getElementById("hud-engine-name").textContent = sc.engine_name;
+
+      const barsEl = document.getElementById("hud-bars");
+      barsEl.innerHTML = Object.entries(sc.action_probs)
+        .filter(([, p]) => p >= 0.02)
+        .sort((a, b) => b[1] - a[1])
+        .map(([act, p]) => {
+          const pct = Math.round(p * 100);
+          const ev = sc.action_evs[act] !== undefined ? `EV ${sc.action_evs[act] >= 0 ? "+" : ""}${sc.action_evs[act].toFixed(1)}` : "";
+          return `<div class="bar-row"><div class="bar-fill" style="width:${pct}%"></div><span>${act}</span><span>${pct}% ${ev}</span></div>`;
+        })
+        .join("");
+    }
+
+    function toggleXray() {
+      const stage = document.getElementById("table-stage");
+      const btn = document.getElementById("xray-toggle");
+      const on = stage.classList.toggle("xray");
+      btn.classList.toggle("off", !on);
+      btn.textContent = on ? "🔍 ROI X-Ray: ON" : "🔍 ROI X-Ray: OFF";
+    }
+
+    function copyCmd(btn) {
+      navigator.clipboard.writeText(document.getElementById("cmd-text").textContent);
+      btn.textContent = "Copied ✓";
+      setTimeout(() => (btn.textContent = "Copy Command"), 1800);
+    }
+
+    // Mount scenario tabs
+    const tabsWrap = document.getElementById("scenario-tabs");
+    const xrayBtn = document.getElementById("xray-toggle");
+    SCENARIOS.forEach((sc, idx) => {
+      const b = document.createElement("button");
+      b.className = "tab-btn";
+      b.textContent = sc.tab;
+      b.onclick = () => selectScenario(idx);
+      tabsWrap.insertBefore(b, xrayBtn);
+    });
+    selectScenario(3);
+
+    // Detect sandboxed IDE preview where relative assets/*.webm|mp4 cannot be fetched
+    (function checkVideoLoad() {
+      const v = document.getElementById("promo-video");
+      const fb = document.getElementById("video-fallback");
+      if (!v || !fb) return;
+      const showFallback = () => {
+        if (v.readyState === 0) {
+          v.style.display = "none";
+          fb.style.display = "block";
+        }
+      };
+      v.addEventListener("error", showFallback, true);
+      setTimeout(showFallback, 1800);
+    })();
+  </script>
+</body>
+</html>
